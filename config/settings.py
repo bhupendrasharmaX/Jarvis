@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     email_enabled: bool = False
     mcp_enabled: bool = False
     phone_enabled: bool = False
+    commands_enabled: bool = True
+    ai_commands: bool = True
     adb_path: Path | None = None
     phone_serial: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:-]{1,64}$")
     cloud_enabled: bool = False

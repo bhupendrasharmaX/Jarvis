@@ -66,6 +66,10 @@ screenshots and read notifications from **Active Tasks → Single tool** (`phone
 Every action that changes the phone asks for approval first. See the
 [phone setup guide](docs/PHONE_SETUP.md).
 
+Type or say commands such as "open WhatsApp on my phone", "phone volume up" or
+"phone pe whatsapp kholo" in desktop chat, terminal chat or voice. JARVIS asks before acting
+and answers anything else as ordinary conversation. See [chat and voice commands](docs/COMMANDS.md).
+
 Phase 3 adds an opt-in local voice CLI. See [voice setup and controls](docs/VOICE_SETUP.md)
 for microphone selection, English and Hindi model provisioning, and the real-device check.
 
