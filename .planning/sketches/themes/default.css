@@ -1,0 +1,16 @@
+:root {
+  --outer: #060b15;
+  --window: #0b1424;
+  --rail: #0d182a;
+  --panel: #101e33;
+  --input: #0b172a;
+  --line: #2a3e5a;
+  --text: #f3f7ff;
+  --muted: #aabbd2;
+  --accent: #73bbff;
+  --accent-fill: #2372d5;
+  --focus: #a8d8ff;
+  --radius: 14px;
+  --font: "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+}

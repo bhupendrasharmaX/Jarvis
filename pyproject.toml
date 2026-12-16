@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jarvis-foundation"
+dynamic = ["version"]
+description = "Local-first Windows desktop assistant"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = ["pydantic-settings>=2.6,<3", "SQLAlchemy>=2.0,<2.1", "httpx>=0.27,<1"]
+
+[project.optional-dependencies]
+memory = ["chromadb>=1.1,<2"]
+vision = ["Pillow>=10,<14", "opencv-python-headless>=4.8,<6"]
+desktop = ["PySide6>=6.7,<7", "psutil>=5.9,<8", "pywin32>=306; sys_platform == 'win32'"]
+cloud = ["openai>=1.60,<3"]
+voice = ["sounddevice>=0.5,<1", "numpy>=1.26,<3", "faster-whisper>=1.1,<2", "piper-tts>=1.3,<2"]
+wake = ["openwakeword>=0.6,<0.7"]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1", "numpy>=1.26,<3"]
+
+[project.scripts]
+jarvis = "app.cli:main"
+
+[tool.setuptools]
+packages = ["app", "core", "config", "database", "ai", "voice", "memory", "vision", "automation", "tools", "agents", "integrations", "scheduler", "api", "ui", "security"]
+
+[tool.setuptools.dynamic]
+version = {attr = "app.version.__version__"}
+
+[tool.setuptools.package-data]
+app = ["jarvis.ico"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [".agents", ".runtime", ".verify-env", ".uv-cache"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JARVIS desktop design proposal</title>
+  <link rel="stylesheet" href="../themes/default.css">
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--outer); color: var(--text); font: 15px/1.55 var(--font); }
+    button, select, textarea { font: inherit; }
+    a { color: var(--accent); }
+    button, select, summary, .navigation a { touch-action: manipulation; }
+    :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+    .review { max-width: 1320px; margin: auto; padding: 26px clamp(14px, 3vw, 34px) 32px; }
+    .reviewbar { display: flex; align-items: end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 20px; }
+    .reviewbar h1 { font-size: 22px; letter-spacing: -.35px; margin: 0 0 3px; }
+    .reviewbar p { color: var(--muted); margin: 0; }
+    .tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; }
+    .segment { display: inline-flex; gap: 4px; padding: 4px; background: var(--rail); border: 1px solid var(--line); border-radius: 10px; }
+    .segment button { min-height: 36px; background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 6px; padding: 0 12px; cursor: pointer; }
+    .segment button[aria-pressed="true"] { background: #213b5d; color: var(--text); border-color: #416a9a; font-weight: 600; }
+    .segment button:hover:not([aria-pressed="true"]) { background: #16273e; color: var(--text); }
+    .motion { display: flex; align-items: center; gap: 5px; min-height: 40px; }
+    .motion input { width: 16px; height: 16px; accent-color: var(--accent); }
+    .window { container: desktop / inline-size; margin: auto; border: 1px solid var(--line); background: var(--window); border-radius: 18px; overflow: hidden; box-shadow: 0 24px 65px #0005; }
+    .window[data-width="compact"] { max-width: 740px; }
+    .titlebar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 22px; min-height: 58px; background: #0d192c; border-bottom: 1px solid var(--line); }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; letter-spacing: 2px; font-weight: 750; }
+    .brand img { width: 29px; height: 29px; }
+    .policy { display: inline-flex; align-items: center; gap: 8px; color: #cee5ff; font-size: 13px; text-decoration: none; padding: 5px 10px; border: 1px solid #345479; background: #172c48; border-radius: 7px; }
+    .policy .indicator, .signal { width: 7px; height: 7px; border-radius: 100%; background: currentColor; flex: 0 0 7px; }
+    .shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+    aside { background: var(--rail); border-right: 1px solid var(--line); padding: 18px 12px; }
+    .navigation { display: grid; gap: 14px; }
+    .nav-group { display: grid; gap: 3px; }
+    .nav-group h2 { margin: 4px 10px; text-transform: uppercase; font-size: 11px; font-weight: 650; letter-spacing: 1.25px; color: var(--muted); }
+    .navigation a { display: block; padding: 8px 11px; min-height: 39px; color: #c3d4e9; text-decoration: none; border-radius: 7px; border: 1px solid transparent; }
+    .navigation a:hover { background: #16283e; color: white; }
+    .navigation a[aria-current="page"] { color: white; background: #183655; border-color: #305780; box-shadow: inset 3px 0 var(--accent); font-weight: 650; }
+    .compact-nav { display: none; }
+    main { min-width: 0; min-height: 665px; padding: clamp(18px, 3.5cqw, 40px); background: radial-gradient(ellipse at 90% 0%, #142a48 0%, transparent 54%), var(--window); }
+    .content { max-width: 1020px; margin: auto; }
+    .page-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 0 0 27px; }
+    .page-heading h2 { font-size: clamp(29px, 4cqw, 43px); font-weight: 650; letter-spacing: -.05em; line-height: 1.12; margin: 0 0 7px; }
+    .page-heading p { margin: 0; color: var(--muted); }
+    .section-title { margin: 0 0 10px; font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+    .provider-grid, .overview-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .overview-grid { margin: 18px 0 14px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+    .stack { display: grid; gap: 14px; }
+    .card { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 17px 19px; }
+    .card h3 { color: var(--muted); font-size: 14px; font-weight: 600; margin: 0 0 7px; }
+    .card p { margin: 5px 0 0; color: var(--muted); }
+    .card .value { font-size: 22px; line-height: 1.25; font-weight: 680; color: var(--text); overflow-wrap: anywhere; }
+    .card .status-value { display: flex; align-items: center; gap: 8px; }
+    .status-value .signal { color: var(--accent); }
+    .status-value .signal.offline { color: var(--muted); }
+    .card-link { display: inline-block; margin-top: 12px; font-weight: 600; text-decoration: none; }
+    .card-link:hover, .policy:hover { text-decoration: underline; }
+    .load { margin: 12px 0 13px; }
+    .load label { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 6px; font-weight: 550; }
+    .load strong { font: 600 16px var(--mono); font-variant-numeric: tabular-nums; }
+    .load progress { display: block; width: 100%; height: 8px; color: var(--accent); accent-color: var(--accent); border: 0; border-radius: 6px; overflow: hidden; }
+    progress::-webkit-progress-bar { background: #263b57; border-radius: 6px; }
+    progress::-webkit-progress-value { background: var(--accent); border-radius: 6px; }
+    .mic-card { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .mic-card .value { font-size: 17px; }
+    .mic-card .card-link { margin: 0; }
+    .conversation { display: grid; min-height: 470px; grid-template-rows: auto 1fr auto; padding: 0; overflow: hidden; }
+    .conversation header, .composer { padding: 16px 19px; background: #0f1b2d; }
+    .conversation header { border-bottom: 1px solid var(--line); }
+    .conversation header p { margin: 0; }
+    .transcript { display: grid; place-content: center; text-align: center; min-height: 220px; padding: 26px; }
+    .transcript strong { font-size: 20px; }
+    .composer { border-top: 1px solid var(--line); }
+    .composer label { display: block; font-weight: 600; margin-bottom: 7px; }
+    .composer textarea { display: block; width: 100%; resize: vertical; min-height: 60px; padding: 9px 12px; background: var(--input); color: var(--text); border: 1px solid #4c6687; border-radius: 8px; }
+    .composer textarea::placeholder { color: var(--muted); }
+    .composer small { display: block; margin-top: 8px; color: var(--muted); }
+    .settings { display: grid; gap: 12px; }
+    details summary { min-height: 36px; cursor: pointer; font-weight: 650; }
+    details dl { margin: 0 0 4px; }
+    details dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; border-top: 1px solid var(--line); padding: 10px 0; }
+    details dd { margin: 0; color: var(--muted); }
+    .foot { padding: 8px 22px; color: var(--muted); border-top: 1px solid var(--line); font-size: 13px; background: #0d192c; }
+    .foot a { text-decoration: none; }
+    .foot a:hover { text-decoration: underline; }
+    .content.reveal { animation: reveal 130ms ease-out; }
+    @keyframes reveal { from { opacity: .78; } to { opacity: 1; } }
+    body[data-reduced="true"] .content.reveal { animation: none; }
+    @media (prefers-reduced-motion: reduce) { .content.reveal { animation: none; } }
+    .window[data-variant="top"] .shell { grid-template-columns: minmax(0, 1fr); }
+    .window[data-variant="top"] aside { display: none; }
+    .window[data-variant="top"] .compact-nav { display: flex; }
+    .window[data-variant="top"] .overview-grid { grid-template-columns: minmax(0, 1fr); }
+    .window[data-variant="top"] .overview-grid .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compact-nav { align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--rail); }
+    .compact-nav a { display: inline-block; padding: 8px 10px; color: var(--muted); border-radius: 7px; text-decoration: none; }
+    .compact-nav a:hover, .compact-nav a[aria-current="page"] { background: #193557; color: white; }
+    .compact-nav select { min-height: 39px; background: #15263e; color: var(--text); border: 1px solid #416082; border-radius: 7px; padding: 4px 8px; }
+    @container desktop (max-width: 770px) {
+      .shell { grid-template-columns: minmax(0, 1fr); }
+      aside { display: none; }
+      .compact-nav { display: flex; }
+      .overview-grid { grid-template-columns: minmax(0, 1fr); }
+      .overview-grid .stack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      main { min-height: 0; }
+    }
+    @container desktop (max-width: 490px) {
+      .provider-grid, .overview-grid .stack, .window[data-variant="top"] .overview-grid .stack { grid-template-columns: minmax(0, 1fr); }
+      .compact-nav .primary-links { display: none; }
+      .compact-nav select { width: 100%; }
+    }
+    @media (forced-colors: active) {
+      .segment button[aria-pressed="true"], .navigation a[aria-current="page"], .compact-nav a[aria-current="page"] { border: 2px solid Highlight; }
+      :focus-visible { outline-color: Highlight; }
+    }
+  </style>
+</head>
+<body>
+<div class="review">
+  <header class="reviewbar">
+    <div>
+      <h1>JARVIS desktop design proposal</h1>
+      <p>Compare the layouts using a captured JARVIS session.</p>
+    </div>
+    <div class="tools" aria-label="Preview controls">
+      <div class="segment" role="group" aria-label="Navigation layout">
+        <button type="button" data-variant="sidebar" aria-pressed="true">Sidebar</button>
+        <button type="button" data-variant="top" aria-pressed="false">Top navigation</button>
+      </div>
+      <div class="segment" role="group" aria-label="Window width">
+        <button type="button" data-width="wide" aria-pressed="true">Wide</button>
+        <button type="button" data-width="compact" aria-pressed="false">Compact</button>
+      </div>
+      <label class="motion"><input id="reduce-motion" type="checkbox"> Reduce motion</label>
+    </div>
+  </header>
+  <div id="desktop" class="window" data-variant="sidebar" data-width="wide">
+    <header class="titlebar">
+      <span class="brand"><img src="../../../app/jarvis.ico" alt="">JARVIS</span>
+      <a href="#settings" class="policy"><span class="indicator" aria-hidden="true"></span>Local-only mode</a>
+    </header>
+    <nav class="compact-nav" aria-label="Compact desktop navigation">
+      <div class="primary-links">
+        <a href="#home" aria-current="page">Home</a>
+        <a href="#conversation">Conversation</a>
+        <a href="#settings">Settings</a>
+      </div>
+      <select id="page-picker" aria-label="Go to a JARVIS page"></select>
+    </nav>
+    <div class="shell">
+      <aside><nav id="navigation" class="navigation" aria-label="JARVIS pages"></nav></aside>
+      <main id="page" aria-labelledby="page-title">
+        <div class="content"></div>
+      </main>
+    </div>
+    <footer class="foot"><a href="current-home.png">View the current desktop</a></footer>
+  </div>
+</div>
+<script src="snapshot.js"></script>
+<script>
+  const snapshot = window.jarvisSnapshot || {};
+  const pages = [
+    ['Workspace', [['home', 'Home'], ['conversation', 'AI Conversation'], ['voice', 'Voice Control'],
+      ['models', 'AI Model Management'], ['memory', 'Memory Management'], ['vision', 'Visual Intelligence']]],
+    ['Operations', [['active', 'Active Tasks'], ['history', 'Task History'], ['integrations', 'Integrations'],
+      ['system', 'System Monitoring']]],
+    ['Application', [['settings', 'Settings']]]
+  ];
+  const pageNames = new Map(pages.flatMap(([, links]) => links));
+  const desktop = document.getElementById('desktop');
+  const content = document.querySelector('.content');
+  const picker = document.getElementById('page-picker');
+  let draft = '';
+  document.getElementById('navigation').innerHTML = pages.map(([group, links]) =>
+    `<div class="nav-group"><h2>${group}</h2>${links.map(([id, name]) => `<a href="#${id}">${name}</a>`).join('')}</div>`
+  ).join('');
+  for (const [id, name] of pageNames) picker.add(new Option(name, id));
+  picker.addEventListener('change', () => { location.hash = picker.value; });
+  function setChoice(group, button) {
+    desktop.dataset[group] = button.dataset[group];
+    document.querySelectorAll(`button[data-${group}]`).forEach(control =>
+      control.setAttribute('aria-pressed', String(control === button)));
+  }
+  for (const group of ['variant', 'width']) {
+    document.querySelectorAll(`button[data-${group}]`).forEach(button =>
+      button.addEventListener('click', () => setChoice(group, button)));
+  }
+  document.getElementById('reduce-motion').addEventListener('change', event => {
+    document.body.dataset.reduced = String(event.currentTarget.checked);
+  });
+  const heading = (title, caption) =>
+    `<header class="page-heading"><div><h2 id="page-title" tabindex="-1">${title}</h2><p>${caption}</p></div></header>`;
+  const link = (id, label) => `<a class="card-link" href="#${id}">${label} <span aria-hidden="true">→</span></a>`;
+  const metric = (id, label) => `<div class="load"><label for="${id}">${label}<strong data-value="${id}">Unavailable</strong></label>
+    <progress id="${id}" max="100" hidden></progress></div>`;
+  const systemCard = `<section class="card"><h3>System load</h3><div class="value">Host snapshot</div>
+    ${metric('cpu', 'CPU utilization')}${metric('ram', 'Physical memory')}
+    <p data-value="memory-detail">Measurement unavailable</p></section>`;
+  const home = () => heading('Home', 'Service health and current activity') + `
+    <section aria-labelledby="ai-title"><h3 class="section-title" id="ai-title">AI services</h3><div class="provider-grid">
+      <article class="card"><h3>Local AI · Ollama</h3><div class="value status-value"><span class="signal" aria-hidden="true"></span><span data-value="local">Check pending</span></div>
+        <p>Installed models power local conversations.</p>${link('models', 'View installed models')}</article>
+      <article class="card"><h3>Cloud AI · OpenAI</h3><div class="value status-value"><span class="signal offline" aria-hidden="true"></span><span data-value="cloud">Disabled</span></div>
+        <p>Local-only mode blocks cloud requests.</p>${link('settings', 'Review network settings')}</article>
+    </div></section>
+    <div class="overview-grid">${systemCard}<div class="stack">
+      <article class="card"><h3>Active task</h3><div class="value">Idle</div>${link('active', 'Open Active Tasks')}</article>
+      <article class="card"><h3>Recent conversation</h3><div class="value">No messages</div>${link('conversation', 'Open conversation')}</article>
+    </div></div>
+    <section class="card mic-card"><div><h3>Voice activity</h3><div class="value">Microphone off</div></div>${link('voice', 'Open Voice Control')}</section>`;
+  const conversation = () => heading('AI Conversation', 'Review the conversation and compose a message') + `
+    <section class="card conversation" aria-label="Conversation">
+      <header><p>Local AI · <strong data-value="local">Check pending</strong></p></header>
+      <div class="transcript"><strong>No messages this session</strong>${link('models', 'View installed models')}</div>
+      <div class="composer"><label for="draft">Message JARVIS</label>
+        <textarea id="draft" rows="2" placeholder="Write a draft…" aria-describedby="draft-note"></textarea>
+        <small id="draft-note">Draft preview. This page does not send your message.</small>
+      </div>
+    </section>`;
+  const settings = () => heading('Settings', 'Network access, models and voice') + `
+    <div class="settings"><details class="card" open><summary>Privacy and network</summary>
+      <dl><div><dt>Local-only mode</dt><dd>On</dd></div><div><dt>Cloud requests</dt><dd>Disabled</dd></div></dl>
+    </details><details class="card"><summary>Models and memory</summary><dl>
+      <div><dt>Local model</dt><dd data-value="local">Check pending</dd></div>
+      <div><dt>Recall saved notes</dt><dd>Enabled in this session</dd></div></dl></details>
+    <details class="card"><summary>Voice and devices</summary><dl>
+      <div><dt>Microphone access</dt><dd>Off</dd></div><div><dt>Device selection</dt><dd>System default</dd></div>
+    </dl></details></div>`;
+  const pageSummaries = {
+    voice: ['Microphone off', 'Voice Control keeps push-to-talk, wake listening, playback and stopping together. The existing waveform appears during microphone capture.'],
+    models: ['Installed local models', 'Refresh discovery or select an installed model in the desktop app.'],
+    memory: ['Saved conversations and notes', 'Keep the existing Memories and Saved Conversations tabs. Lists and editors stack at narrow widths.'],
+    vision: ['No image selected', 'The selected image gets the main area. Capture, open, clear and analysis stay within Visual Intelligence.'],
+    active: ['Idle', 'Keep Agent Task and Single Tool in separate tabs. Put the current operation and its cancel action above the tabs.'],
+    history: ['Task and audit history', 'Use clearly separated sections for session activity, agent history and automation audit.'],
+    integrations: ['Local-only mode', 'Connection status and the integration selector belong together so users can see why a remote tool is unavailable.']
+  };
+  function render(focusHeading = false) {
+    const requested = location.hash.slice(1);
+    const id = pageNames.has(requested) ? requested : 'home';
+    const oldDraft = document.getElementById('draft');
+    if (oldDraft) draft = oldDraft.value;
+    if (id === 'home') content.innerHTML = home();
+    else if (id === 'conversation') content.innerHTML = conversation();
+    else if (id === 'settings') content.innerHTML = settings();
+    else if (id === 'system') content.innerHTML = heading('System Monitoring', 'Host measurements captured during the interface review') + systemCard;
+    else {
+      const [title, details] = pageSummaries[id];
+      content.innerHTML = heading(pageNames.get(id), 'Layout notes') +
+        `<section class="card"><div class="value">${title}</div><p>${details}</p></section>`;
+    }
+    for (const key of ['local', 'cloud']) {
+      if (snapshot[key]) content.querySelectorAll(`[data-value="${key}"]`).forEach(el => el.textContent = snapshot[key]);
+    }
+    for (const key of ['cpu', 'ram']) {
+      const bar = document.getElementById(key);
+      if (bar && Number.isFinite(snapshot[key])) {
+        bar.value = snapshot[key];
+        bar.hidden = false;
+        content.querySelector(`[data-value="${key}"]`).textContent = `${snapshot[key]}%`;
+      }
+    }
+    const detail = content.querySelector('[data-value="memory-detail"]');
+    if (detail && snapshot.used && snapshot.total) detail.textContent = `${snapshot.used} of ${snapshot.total} GiB in use`;
+    if (document.getElementById('draft')) document.getElementById('draft').value = draft;
+    picker.value = id;
+    document.querySelectorAll('nav a').forEach(a => {
+      if (a.hash === '#' + id) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    content.classList.remove('reveal');
+    requestAnimationFrame(() => content.classList.add('reveal'));
+    if (focusHeading && document.activeElement !== picker) document.getElementById('page-title').focus();
+  }
+  window.addEventListener('hashchange', () => render(true));
+  render();
+</script>
+</body>
+</html>
