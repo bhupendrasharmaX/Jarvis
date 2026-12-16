@@ -2,6 +2,7 @@ from collections.abc import Callable
 from contextlib import closing
 from threading import Event, Thread
 
+from agents.commands import is_yes
 from ai.conversation import Conversation
 from ai.providers import AIError
 from voice.audio import Microphone, VoiceError
@@ -20,6 +21,7 @@ class VoiceSession:
         conversation: Conversation,
         seconds: int,
         display: Callable[[str], None],
+        commands: Callable[[str], str | None] | None = None,
     ) -> None:
         self.mic = mic
         self.asr = asr
@@ -27,6 +29,7 @@ class VoiceSession:
         self.conversation = conversation
         self.seconds = seconds
         self.display = display
+        self.commands = commands
         self.cancel = Event()
         self.finish = Event()
         self.worker: Thread | None = None
@@ -58,6 +61,16 @@ class VoiceSession:
             if self.cancel.is_set():
                 return
             self.display("You: " + transcript)
+            if self.commands:
+                self.status("Checking for a command (microphone OFF)")
+                answer = self.commands(transcript)
+                if answer is not None:
+                    if self.cancel.is_set():
+                        return
+                    self.display("JARVIS: " + answer)
+                    self.status("Speaking (microphone OFF)")
+                    self.speaker.speak(answer, "en", self.cancel)
+                    return
             self.status("Generating (microphone OFF)")
             parts = []
             with closing(self.conversation.stream(transcript)) as stream:
@@ -80,6 +93,21 @@ class VoiceSession:
             )
         finally:
             self.status("Idle (microphone OFF)")
+
+    def confirm(self, prompt: str, seconds: int = 4) -> bool:
+        """Ask a yes/no question aloud and listen briefly for the answer."""
+        self.display("JARVIS: " + prompt + " (say yes or no)")
+        self.status("Speaking (microphone OFF)")
+        self.speaker.speak(prompt, "en", self.cancel)
+        if self.cancel.is_set():
+            return False
+        pcm = self.mic.capture(Event(), self.cancel, seconds, self.status)
+        if not pcm or self.cancel.is_set():
+            return False
+        self.status("Transcribing (microphone OFF)")
+        answer, _ = self.asr.transcribe(pcm)
+        self.display("You: " + answer)
+        return is_yes(answer)
 
     def close(self) -> None:
         self.cancel.set()

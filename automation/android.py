@@ -13,6 +13,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote as url_quote
 from uuid import uuid4
 
 from pydantic import Field
@@ -90,6 +91,19 @@ class Url(Arguments):
 
 class Number(Arguments):
     number: str = Field(pattern=r"^\+?[0-9]{3,15}$")
+
+
+class ContactQuery(Arguments):
+    name: str = Field(min_length=1, max_length=100, pattern=r"\S")
+
+
+class Draft(Number):
+    channel: Literal["sms", "whatsapp"]
+    text: str = Field(min_length=1, max_length=500)
+
+
+class Gesture(Arguments):
+    direction: Literal["up", "down", "left", "right"]
 
 
 class Address(Arguments):
@@ -229,7 +243,11 @@ class Android:
         return self._run(["shell", command], run, limit).decode("utf-8", "replace").strip()
 
     def _package(self, app: str) -> str:
-        name = app.strip().lower()
+        name = " ".join(app.strip().lower().split())
+        if name not in APPS:
+            # "chrome browser" or "my whatsapp messenger" still name a known app.
+            words = f" {name} "
+            name = next((key for key in APPS if f" {key} " in words), name)
         package = APPS.get(name, app.strip())
         if not re.fullmatch(PACKAGE, package):
             known = ", ".join(sorted(APPS))
@@ -344,6 +362,73 @@ class Android:
 
             return Action({"number": p.number}, show)
 
+        def contacts(p, r, s):
+            def lookup():
+                rows = self._shell(
+                    "content query --uri content://com.android.contacts/data/phones "
+                    "--projection display_name:data1 2>&1",
+                    r,
+                    2 * 1024 * 1024,
+                )
+                if "SecurityException" in rows or "Error while accessing provider" in rows:
+                    raise ToolError("Android denied access to the phone contacts.")
+                matches = []
+                for row in rows.splitlines():
+                    match = re.fullmatch(r"Row: \d+ display_name=(.{1,200}), data1=(.+)", row)
+                    if not match or p.name.strip().casefold() not in match[1].casefold():
+                        continue
+                    number = re.sub(r"[ ().-]", "", match[2])
+                    item = {"name": match[1], "number": number}
+                    if re.fullmatch(r"\+?[0-9]{3,15}", number) and item not in matches:
+                        matches.append(item)
+                        if len(matches) > 10:
+                            raise ToolError("More than ten matches. Try a more specific name.")
+                return matches
+
+            return Action({"name": p.name}, lookup)
+
+        def draft(p, r, s):
+            if "\x00" in p.text:
+                raise ToolError("Message contains an unsupported character.")
+            if p.channel == "whatsapp":
+                digits = p.number.lstrip("+")
+                url = f"https://wa.me/{digits}?text={url_quote(p.text, safe='')}"
+                command = f"am start -a android.intent.action.VIEW -d {quote(url)} -p com.whatsapp"
+            else:
+                command = (
+                    f"am start -a android.intent.action.SENDTO -d sms:{p.number} "
+                    f"--es sms_body {quote(p.text)}"
+                )
+
+            def compose():
+                response = self._shell(command + " 2>&1", r)
+                if "Error:" in response or "Exception" in response:
+                    raise ToolError("Android could not open the messaging app.")
+                return {"channel": p.channel, "number": p.number}
+
+            return Action(p.model_dump(), compose)
+
+        def gesture(p, r, s):
+            def move():
+                size = self._shell("wm size", r)
+                sizes = re.findall(r"^(?:Physical|Override) size: (\d+)x(\d+)$", size, re.M)
+                if not sizes:
+                    raise ToolError("Could not read the phone screen size.")
+                width, height = map(int, sizes[-1])
+                if min(width, height) < 4:
+                    raise ToolError("Invalid phone screen size.")
+                orientation = self._shell("dumpsys input | sed -n '/SurfaceOrientation:/{p;q;}'", r)
+                if re.search(r"SurfaceOrientation:\s*[13]\b", orientation):
+                    width, height = height, width
+                cx, cy = width // 2, height // 2
+                dx = {"left": -1, "right": 1}.get(p.direction, 0) * (width // 4)
+                dy = {"up": -1, "down": 1}.get(p.direction, 0) * (height // 4)
+                coords = [cx - dx, cy - dy, cx + dx, cy + dy]
+                self._shell("input swipe " + " ".join(map(str, coords)) + " 300", r)
+                return {"swiped": coords}
+
+            return Action({"direction": p.direction}, move)
+
         def screenshot(p, r, s):
             def capture():
                 image = self._run(["exec-out", "screencap", "-p"], r, MAX_SCREENSHOT)
@@ -396,6 +481,15 @@ class Android:
             Tool("phone.apps", "List apps installed on the phone.", Arguments, safe, apps),
             Tool("phone.open_app", "Open an app on the phone.", AppTarget, ask, launch),
             Tool("phone.key", "Press a button: home, back, volume, media.", Key, ask, key),
+            Tool(
+                "phone.contacts",
+                "Look up phone numbers by contact name.",
+                ContactQuery,
+                ask,
+                contacts,
+            ),
+            Tool("phone.draft", "Open a message draft for review.", Draft, ask, draft),
+            Tool("phone.gesture", "Swipe relative to the screen size.", Gesture, ask, gesture),
             Tool("phone.tap", "Tap the phone screen at a pixel position.", Point, ask, tap),
             Tool("phone.swipe", "Swipe on the phone screen.", Swipe, ask, swipe),
             Tool("phone.type", "Type text into the focused phone field.", Text, ask, type_text),

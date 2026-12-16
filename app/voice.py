@@ -2,6 +2,7 @@ from functools import partial
 
 import httpx
 
+from agents.commands import local_suggester, question
 from ai.conversation import Conversation
 from ai.providers import Ollama
 from ai.router import ModelRouter
@@ -32,7 +33,27 @@ def run_voice(settings: Settings, db: Database, *, devices: bool) -> int:
     with httpx.Client(
         base_url=f"http://127.0.0.1:{settings.ollama_port}", trust_env=False, timeout=90
     ) as client:
-        conversation = Conversation(ModelRouter(settings, Ollama(client), None), Conversations(db))
+        local = Ollama(client)
+        conversation = Conversation(ModelRouter(settings, local, None), Conversations(db))
+        commands = None
+        holder = {}
+        if settings.commands_enabled:
+            from core.orchestrator import Orchestrator
+
+            orchestrator = Orchestrator(
+                db,
+                lambda tool, preview, run: holder["session"].confirm(question(tool.name, preview)),
+                lambda: settings,
+            )
+            suggest = (
+                local_suggester(local, settings.local_model)
+                if settings.ai_commands and settings.local_enabled
+                else None
+            )
+
+            def commands(transcript):
+                return orchestrator.commands.handle(transcript, holder["session"].cancel, suggest)
+
         session = VoiceSession(
             mic,
             Recognizer(settings.whisper_dir, settings.voice_language),
@@ -42,7 +63,9 @@ def run_voice(settings: Settings, db: Database, *, devices: bool) -> int:
             conversation,
             settings.utterance_seconds,
             lambda msg: print(msg, flush=True),
+            commands,
         )
+        holder["session"] = session
         print(
             "Microphone OFF. talk starts capture; send ends capture. stop cancels a turn. "
             "WAKE ONCE listens until Hey Jarvis or stop. mute disables access. status / quit."

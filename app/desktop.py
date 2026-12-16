@@ -14,6 +14,7 @@ import httpx
 from pydantic import ValidationError
 from sqlalchemy import text
 
+from agents.commands import local_suggester
 from ai.conversation import Conversation
 from ai.providers import AIError, Ollama, OpenAIProvider
 from ai.router import ModelRouter
@@ -225,7 +226,37 @@ class DesktopService:
         provider = OpenAIProvider(key.get_secret_value()) if key else None
         return ModelRouter(self.settings, self.local, provider)
 
-    def reply(self, prompt: str, cloud: bool) -> None:
+    def command(self, prompt: str) -> str | None:
+        """Run a recognised command and return JARVIS's reply, or None for conversation."""
+        s = self.settings
+        if not s.commands_enabled:
+            return None
+        suggest = (
+            local_suggester(self.local, s.local_model)
+            if s.ai_commands and s.local_enabled
+            else None
+        )
+        return self.orchestrator.commands.handle(prompt, self.jobs.cancel, suggest)
+
+    def reply(self, prompt: str, cloud: bool, *, voice_turn: bool = False) -> str:
+        answer = self.command(prompt)
+        if answer is not None:
+            self.jobs.emit("delta", answer)
+            self.jobs.emit("command_notice", answer)
+            if self.settings.speak_command_results and not voice_turn:
+                try:
+                    self.speak(answer, "en")
+                except Exception:
+                    self.jobs.emit(
+                        "command_notice", "Command reply available in chat. Playback failed."
+                    )
+            return answer
+        chunks = []
+
+        def display(chunk):
+            chunks.append(chunk)
+            self.jobs.emit("delta", chunk)
+
         original_scope = self.chat.project
         completed = self.orchestrator.converse(
             self.chat,
@@ -233,14 +264,20 @@ class DesktopService:
             cloud,
             self.jobs.approval,
             self.jobs.cancel,
-            lambda chunk: self.jobs.emit("delta", chunk),
+            display,
         )
         if cloud and completed:
             self.jobs.emit("cloud_used", True)
         if original_scope != self.chat.project:
             self.saved()
+        return "".join(chunks) if completed else ""
 
     def capture(self, wake: bool) -> None:
+        result = self.listen(wake)
+        if result:
+            self.jobs.emit("transcript", result)
+
+    def listen(self, wake=False, *, end_on_silence=False):
         s = self.settings
         if not s.microphone_enabled:
             raise VoiceError("Enable microphone permission in Settings.")
@@ -260,6 +297,7 @@ class DesktopService:
             lambda state: self.jobs.emit("mic", state),
             trigger,
             observe,
+            end_on_silence=end_on_silence,
         )
         if pcm and not self.jobs.cancel.is_set():
             self.jobs.emit("mic", "Off · transcribing")
@@ -267,15 +305,76 @@ class DesktopService:
                 self.recognizer = Recognizer(s.whisper_dir, s.voice_language)
             result = self.recognizer.transcribe(pcm)
             if not self.jobs.cancel.is_set():
-                self.jobs.emit("transcript", result)
+                return result
 
-    def speak(self, reply: str, language: str) -> None:
+    def local_voice_chat(self, screen_answer):
+        """One foreground worker owns listening, local answers and playback until Stop."""
+        s = self.settings
+        if not s.microphone_enabled:
+            raise VoiceError("Enable microphone permission in Settings.")
+        detect = wake_detector(s.wake_model, s.wake_threshold) if s.wake_model else None
+        while not self.jobs.cancel.is_set():
+            self.jobs.finish.clear()
+            result = self.listen(end_on_silence=True)
+            if not result or self.jobs.cancel.is_set():
+                return
+            prompt, language = result
+            if prompt.casefold().strip(" .!?") in {"stop listening", "end voice chat"}:
+                return
+            self.jobs.emit("mic", "Microphone off · preparing reply")
+            self.jobs.emit("voice_prompt", result)
+            answer = screen_answer(prompt)
+            if answer is None:
+                answer = self.reply(prompt, False, voice_turn=True)
+            else:
+                self.jobs.emit("delta", answer)
+            if answer and not self.jobs.cancel.is_set():
+                self.play_voice_reply(answer, language, detect)
+
+    def play_voice_reply(self, answer, language, detect):
+        if detect is None:
+            self.jobs.emit("mic", "Microphone off · speaking")
+            self.speak(answer, language)
+            return
+        import sounddevice as audio
+
+        finished = Event()
+        interrupt = Event()
+        mic = Microphone(audio, self.settings.input_device, self.settings.microphone_enabled)
+
+        def watch():
+            def check(frame):
+                if detect(frame):
+                    interrupt.set()
+                    finished.set()
+                return False
+
+            try:
+                mic.capture(
+                    finished,
+                    self.jobs.cancel,
+                    1,
+                    lambda state: self.jobs.emit("mic", state),
+                    trigger=check,
+                )
+            finally:
+                interrupt.set()
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            listener = executor.submit(watch)
+            try:
+                self.speak(answer, language, interrupt)
+            finally:
+                finished.set()
+                listener.result()
+
+    def speak(self, reply: str, language: str, cancel=None) -> None:
         import sounddevice as audio
 
         s = self.settings
         if self.speaker is None:
             self.speaker = Speaker(audio, s.output_device, {"en": s.piper_en, "hi": s.piper_hi})
-        self.speaker.speak(reply, language, self.jobs.cancel)
+        self.speaker.speak(reply, language, cancel or self.jobs.cancel)
 
     def discover(self) -> None:
         if not self.settings.local_enabled:

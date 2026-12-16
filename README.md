@@ -21,6 +21,34 @@ A healthy check prints `{"healthy": true, "database": "ready"}` and exits with c
 
 ## Configuration and storage
 
+### Local laptop assistant on Windows 11
+
+For a 16 GB laptop, start with Python 3.12, Ollama and a small local text model.
+From the project virtual environment run:
+
+```powershell
+.\.venv\Scripts\python -m pip install -e ".[desktop,vision,voice]"
+ollama pull llama3.2:1b
+.\.venv\Scripts\python -m app --desktop
+```
+
+Set `JARVIS_LOCAL_ONLY=true` and configure your local microphone, multilingual Whisper
+directory and Piper voice as described in [voice setup](docs/VOICE_SETUP.md).
+In **AI Conversation**, choose **Local voice chat**. Pause after each question.
+JARVIS transcribes, answers aloud and listens for the next turn. Click **Stop** at any
+time or say “end voice chat” during a listening turn. With a configured Hey Jarvis wake
+model, say “Hey Jarvis” during playback, then give your next request when listening resumes.
+A headset helps prevent the microphone picking up the speakers.
+
+- Say “Open Notepad” to review a Windows action. Run JARVIS as a standard Windows user.
+- Say “Read my screen” for one approved screenshot and local Windows OCR.
+- For “What is on my screen?”, install a small local vision model, for example
+  `ollama pull gemma3:4b`, and set `JARVIS_VISION_LOCAL_MODEL=gemma3:4b`.
+  The same screen questions also work as typed messages. Detailed error text can use OCR alone.
+
+These paths use local inference without an API key. Model downloads need an initial internet
+connection. Speed depends on the GPU, available VRAM and other running applications.
+
 ### Windows desktop
 
 ```powershell
@@ -61,10 +89,17 @@ Open **Integrations** to connect GitHub, Google Calendar or Gmail, browse public
 workspace documents, or set local reminders. See the [integrations guide](docs/INTEGRATIONS.md)
 for setup, approvals, and diagnostic schedules.
 
+Use “call Mom” to look up a contact, or “SMS +15550102030: See you soon” to draft a message.
+Review the number or message on the phone and press Call or Send yourself.
+
 Connect an Android phone over USB or Wi-Fi to open apps, press buttons, tap, type, take
 screenshots and read notifications from **Active Tasks → Single tool** (`phone.*` tools).
 Every action that changes the phone asks for approval first. See the
 [phone setup guide](docs/PHONE_SETUP.md).
+
+Type or say commands such as "open WhatsApp on my phone", "phone volume up" or
+"phone pe whatsapp kholo" in desktop chat, terminal chat or voice. JARVIS asks before acting
+and answers anything else as ordinary conversation. See [chat and voice commands](docs/COMMANDS.md).
 
 Phase 3 adds an opt-in local voice CLI. See [voice setup and controls](docs/VOICE_SETUP.md)
 for microphone selection, English and Hindi model provisioning, and the real-device check.

@@ -50,7 +50,9 @@ If several phones are connected, set `JARVIS_PHONE_SERIAL` to the serial shown b
 
 ## Tools
 
-Open **Active Tasks → Single tool**, pick a tool and enter its JSON arguments.
+The easiest way is to ask in chat or by voice, for example "open WhatsApp on my phone". See
+[chat and voice commands](COMMANDS.md). You can also open **Active Tasks → Single tool**, pick a
+tool and enter its JSON arguments.
 
 | Tool | Permission | Arguments example |
 |---|---|---|
@@ -60,6 +62,9 @@ Open **Active Tasks → Single tool**, pick a tool and enter its JSON arguments.
 | `phone.open_app` | Approval | `{"app": "whatsapp"}` or `{"app": "com.whatsapp"}` |
 | `phone.key` | Approval | `{"key": "volume_up"}`. Keys: home, back, volume_up, volume_down, mute, play_pause, next, previous, power, wake, sleep, recent_apps, enter |
 | `phone.tap` | Approval | `{"x": 540, "y": 1200}` |
+| `phone.contacts` | Approval | `{"name": "Mom"}` finds matching names and phone numbers. |
+| `phone.draft` | Approval | `{"channel":"sms","number":"+15550102030","text":"Hello!"}` opens a draft. Use `whatsapp` for WhatsApp. |
+| `phone.gesture` | Approval | `{"direction":"up"}` swipes relative to the detected screen size. |
 | `phone.swipe` | Approval | `{"x1": 540, "y1": 1800, "x2": 540, "y2": 600}` |
 | `phone.type` | Approval | `{"text": "hello"}`: types into the focused field, English characters only |
 | `phone.open_url` | Approval | `{"url": "https://www.youtube.com"}` |

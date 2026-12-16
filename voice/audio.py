@@ -24,11 +24,13 @@ class Microphone:
         status: Callable[[str], None],
         trigger: Callable[[bytes], bool] | None = None,
         observe: Callable[[bytes], None] | None = None,
+        *,
+        end_on_silence: bool = False,
     ) -> bytes:
         if not self.enabled:
             raise VoiceError("Microphone access disabled.")
         chunks = bytearray()
-        wake_turn = trigger is not None
+        detect_silence = trigger is not None or end_on_silence
         heard_speech = False
         quiet_frames = 0
         if cancel.is_set():
@@ -59,7 +61,7 @@ class Microphone:
                         status("Microphone ON: listening")
                     continue
                 chunks.extend(frame)
-                if wake_turn:
+                if detect_silence:
                     import numpy as np
 
                     samples = np.frombuffer(frame, dtype="<i2").astype(np.float32)

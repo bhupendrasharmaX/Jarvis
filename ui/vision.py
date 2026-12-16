@@ -31,6 +31,18 @@ def is_screen_error_request(prompt):
     )
 
 
+def screen_mode(prompt):
+    if is_screen_error_request(prompt) or re.fullmatch(
+        r"(?:what does this error mean|explain this error)[?.!]?", prompt, re.I
+    ):
+        return "error"
+    if re.fullmatch(r"read (?:the text on )?my screen[?.!]?", prompt, re.I):
+        return "ocr"
+    if re.search(r"\bon my screen\b|^describe my screen\b", prompt, re.I):
+        return "local"
+    return None
+
+
 def thumbnail(frame):
     pixmap = QPixmap()
     if not pixmap.loadFromData(frame.png, "PNG"):
@@ -189,9 +201,20 @@ class VisionPanel:
     def screen(self, explain=False):
         if not self.ready():
             return
+        capture = self.screen_capture()
+        settings = self.window.service.settings
+
+        def work():
+            frame = capture()
+            if explain and not self.jobs.cancel.is_set():
+                text = self.service.analyze(frame, "error", "", settings)
+                self.jobs.emit("vision_result", (frame, text))
+
+        self.window.begin("Capture screen", work)
+
+    def screen_capture(self):
         display = self.window.screen()
         name = display.name()
-        settings = self.window.service.settings
 
         def approve():
             return self.on_gui(
@@ -208,14 +231,29 @@ class VisionPanel:
                 raise AIError("Screen capture stopped.")
             return self.on_gui(lambda: self.grab(display))
 
-        def work():
+        def capture():
             frame = self.service.capture_screen(approve, take)
             self.jobs.emit("vision_frame", frame)
-            if explain and not self.jobs.cancel.is_set():
-                text = self.service.analyze(frame, "error", "", settings)
-                self.jobs.emit("vision_result", (frame, text))
+            return frame
 
-        self.window.begin("Capture screen", work)
+        return capture
+
+    def conversation_screen_answer(self):
+        capture = self.screen_capture()
+        settings = self.window.service.settings
+
+        def answer(prompt):
+            mode = screen_mode(prompt)
+            if mode is None:
+                return None
+            frame = capture()
+            if self.jobs.cancel.is_set():
+                raise AIError("Screen analysis stopped.")
+            result = self.service.analyze(frame, mode, prompt, settings)
+            self.jobs.emit("vision_result", (frame, result))
+            return result
+
+        return answer
 
     def camera(self):
         if not self.ready():
