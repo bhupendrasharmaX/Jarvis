@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Event
 
 from agents import report_tools
+from agents.commands import Commands
 from agents.engine import AgentExecutor
 from agents.sharing import COPY_REPORT
 from ai.conversation import Approval, Conversation
@@ -44,6 +45,7 @@ class Orchestrator:
             self.standard_user,
         )
         self.agent = AgentExecutor(self.registry, self.files)
+        self.commands = Commands(self.registry)
         self.vision = VisionSession(Conversations(db).reserve)
 
     @staticmethod

@@ -50,7 +50,9 @@ If several phones are connected, set `JARVIS_PHONE_SERIAL` to the serial shown b
 
 ## Tools
 
-Open **Active Tasks → Single tool**, pick a tool and enter its JSON arguments.
+The easiest way is to ask in chat or by voice, for example "open WhatsApp on my phone". See
+[chat and voice commands](COMMANDS.md). You can also open **Active Tasks → Single tool**, pick a
+tool and enter its JSON arguments.
 
 | Tool | Permission | Arguments example |
 |---|---|---|
