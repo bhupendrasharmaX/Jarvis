@@ -21,6 +21,34 @@ A healthy check prints `{"healthy": true, "database": "ready"}` and exits with c
 
 ## Configuration and storage
 
+### Local laptop assistant on Windows 11
+
+For a 16 GB laptop, start with Python 3.12, Ollama and a small local text model.
+From the project virtual environment run:
+
+```powershell
+.\.venv\Scripts\python -m pip install -e ".[desktop,vision,voice]"
+ollama pull llama3.2:1b
+.\.venv\Scripts\python -m app --desktop
+```
+
+Set `JARVIS_LOCAL_ONLY=true` and configure your local microphone, multilingual Whisper
+directory and Piper voice as described in [voice setup](docs/VOICE_SETUP.md).
+In **AI Conversation**, choose **Local voice chat**. Pause after each question.
+JARVIS transcribes, answers aloud and listens for the next turn. Click **Stop** at any
+time or say “end voice chat” during a listening turn. With a configured Hey Jarvis wake
+model, say “Hey Jarvis” during playback, then give your next request when listening resumes.
+A headset helps prevent the microphone picking up the speakers.
+
+- Say “Open Notepad” to review a Windows action. Run JARVIS as a standard Windows user.
+- Say “Read my screen” for one approved screenshot and local Windows OCR.
+- For “What is on my screen?”, install a small local vision model, for example
+  `ollama pull gemma3:4b`, and set `JARVIS_VISION_LOCAL_MODEL=gemma3:4b`.
+  The same screen questions also work as typed messages. Detailed error text can use OCR alone.
+
+These paths use local inference without an API key. Model downloads need an initial internet
+connection. Speed depends on the GPU, available VRAM and other running applications.
+
 ### Windows desktop
 
 ```powershell

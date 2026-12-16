@@ -270,3 +270,35 @@ def test_desktop_command_feedback(service, monkeypatch, speak_enabled):
     assert service.jobs.events.get_nowait() == ("delta", "Dialer opened.")
     assert service.jobs.events.get_nowait() == ("command_notice", "Dialer opened.")
     assert spoken == ([("Dialer opened.", "en")] if speak_enabled else [])
+
+
+def test_local_voice_chat_routes_screen_and_followup(service, monkeypatch):
+    service.settings = service.settings.model_copy(update={"microphone_enabled": True})
+    turns = iter([("read my screen", "en"), ("open notepad", "en"), ("end voice chat", "en")])
+    monkeypatch.setattr(service, "listen", lambda **kwargs: next(turns))
+    calls = []
+    monkeypatch.setattr(
+        service, "command", lambda prompt: calls.append(prompt) or "Opened Notepad."
+    )
+    spoken = []
+    monkeypatch.setattr(service, "speak", lambda answer, language: spoken.append(answer))
+    service.local_voice_chat(lambda prompt: "Visible text" if prompt == "read my screen" else None)
+    assert calls == ["open notepad"]
+    assert spoken == ["Visible text", "Opened Notepad."]
+
+
+def test_wake_word_interrupts_playback_without_cancelling_chat(service, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setitem(sys.modules, "sounddevice", SimpleNamespace())
+
+    def capture(self, finish, cancel, seconds, status, trigger):
+        trigger(b"wake")
+
+    monkeypatch.setattr("app.desktop.Microphone.capture", capture)
+    stops = []
+    monkeypatch.setattr(service, "speak", lambda text, lang, stop: stops.append(stop.wait(1)))
+    service.play_voice_reply("reply", "en", lambda frame: frame == b"wake")
+    assert stops == [True]
+    assert not service.jobs.cancel.is_set()

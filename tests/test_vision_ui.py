@@ -176,3 +176,17 @@ def test_opened_image_preview_and_stale_result(desktop, monkeypatch, tmp_path):
     panel.clear()
     panel.receive("vision_result", (old, "Old result"))
     assert not panel.result.toPlainText()
+
+
+def test_chat_screen_question_uses_local_vision_with_consent(desktop, monkeypatch):
+    window, png = desktop
+    panel = window.vision
+    panel.screen_delay = 0
+    monkeypatch.setattr(panel, "confirm", lambda *_: True)
+    monkeypatch.setattr(panel, "grab", lambda _: png)
+    monkeypatch.setattr("vision.providers.answer_local", lambda settings, image, prompt: "Blue.")
+    window.prompt.setText("What color is on my screen?")
+    window.send()
+    finish(window)
+    assert window.reply == "Blue."
+    assert "Blue." in window.chatlog.toPlainText()

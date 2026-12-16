@@ -37,7 +37,7 @@ from ui.automation import AutomationPanel
 from ui.components import STYLE, Waveform, button, card, label, windows_appearance
 from ui.memory import MemoryPanel
 from ui.preferences import Preferences
-from ui.vision import VisionPanel, is_screen_error_request
+from ui.vision import VisionPanel, is_screen_error_request, screen_mode
 
 PAGES = (
     "Home Dashboard",
@@ -53,6 +53,7 @@ PAGES = (
     "Visual Intelligence",
 )
 CANCELLABLE = {
+    "Local voice chat",
     "Generate reply",
     "Dictation",
     "Wake listening",
@@ -394,6 +395,7 @@ class Window(QMainWindow):
         self.copy_button = button("Copy response", self.copy)
         self.chat_buttons = (
             button("Send", self.send, True),
+            button("Local voice chat", self.local_voice_chat),
             button("Voice input", lambda: self.capture(False)),
             self.stop_buttons[0],
             button("Analyze image", lambda: self.go_to("Visual Intelligence")),
@@ -622,12 +624,29 @@ class Window(QMainWindow):
                 self.vision.screen(explain=True)
                 self.prompt.clear()
             return
-        cloud = self.service.settings.desktop_provider == "OpenAI"
-        if self.begin("Generate reply", lambda: self.service.reply(prompt, cloud)):
+        if screen_mode(prompt):
+            answer = self.vision.conversation_screen_answer()
+
+            def operation():
+                self.jobs.emit("delta", answer(prompt))
+        else:
+            cloud = self.service.settings.desktop_provider == "OpenAI"
+
+            def operation():
+                self.service.reply(prompt, cloud)
+
+        if self.begin("Generate reply", operation):
             self.prompt.clear()
-            self.reply = ""
-            self.chatlog.appendPlainText(f"You\n{prompt}\n\nJARVIS\n")
-            self.home_values["Recent conversation"].setText(prompt[:200])
+            self.show_prompt(prompt)
+
+    def show_prompt(self, prompt):
+        self.reply = ""
+        self.chatlog.appendPlainText(f"You\n{prompt}\n\nJARVIS\n")
+        self.home_values["Recent conversation"].setText(prompt[:200])
+
+    def local_voice_chat(self):
+        screen_answer = self.vision.conversation_screen_answer()
+        self.begin("Local voice chat", lambda: self.service.local_voice_chat(screen_answer))
 
     def copy(self):
         if self.reply:
@@ -810,7 +829,12 @@ class Window(QMainWindow):
             elif kind == "mic":
                 self.mic.setText(value)
                 self.voice_status.setText(value)
+                if self.active == "Local voice chat":
+                    self.statusBar().showMessage(value)
                 self.wave.set_recording(self._animate and value.startswith("Microphone ON"))
+            elif kind == "voice_prompt":
+                prompt, self.language = value
+                self.show_prompt(prompt)
             elif kind == "transcript":
                 transcript, self.language = value
                 self.prompt.setText(transcript)
@@ -820,7 +844,7 @@ class Window(QMainWindow):
                 if self.active == "Discover models":
                     self.home_values["Local AI"].setText("Unavailable")
                     self.update_connections()
-                if self.active == "Generate reply":
+                if self.active in {"Generate reply", "Local voice chat"}:
                     self.chatlog.appendPlainText(value)
                 elif self.active == "Windows tool":
                     self.automation.output.setPlainText(value)
