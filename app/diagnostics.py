@@ -10,6 +10,7 @@ import httpx
 
 from ai.providers import AIError, Ollama
 from app.version import __version__
+from automation.android import find_adb
 from config.settings import Settings
 
 DEPENDENCIES = {
@@ -65,6 +66,12 @@ def probe_cloud(settings: Settings, *, requested: bool = False) -> str:
         return "unavailable"
 
 
+def probe_phone(settings: Settings) -> str:
+    if not settings.phone_enabled:
+        return "disabled"
+    return "adb ready" if find_adb(settings.adb_path) else "adb missing"
+
+
 def _dependency_status(modules: tuple[str, ...]) -> dict[str, str]:
     status = {}
     with open(devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink), redirect_stderr(sink):
@@ -92,5 +99,6 @@ def report(settings: Settings, *, cloud: bool = False, local: bool = True) -> di
         "dependencies": dependencies,
         "ollama": probe_local(settings) if local else "untested",
         "openai": probe_cloud(settings, requested=cloud),
+        "phone": probe_phone(settings),
         "elapsed_ms": round((monotonic() - started) * 1000),
     }

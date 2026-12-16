@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     calendar_enabled: bool = False
     email_enabled: bool = False
     mcp_enabled: bool = False
+    phone_enabled: bool = False
+    adb_path: Path | None = None
+    phone_serial: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:-]{1,64}$")
     cloud_enabled: bool = False
     ollama_port: int = Field(default=11434, ge=1, le=65535)
     local_model: str = Field(default="llama3.2:1b", min_length=1)
