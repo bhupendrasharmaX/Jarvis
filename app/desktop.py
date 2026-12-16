@@ -242,6 +242,14 @@ class DesktopService:
         answer = self.command(prompt)
         if answer is not None:
             self.jobs.emit("delta", answer)
+            self.jobs.emit("command_notice", answer)
+            if self.settings.speak_command_results:
+                try:
+                    self.speak(answer, "en")
+                except Exception:
+                    self.jobs.emit(
+                        "command_notice", "Command reply available in chat. Playback failed."
+                    )
             return
         original_scope = self.chat.project
         completed = self.orchestrator.converse(

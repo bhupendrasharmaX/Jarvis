@@ -41,6 +41,9 @@ Phone commands need phone control set up first. See the [phone setup guide](PHON
 | read my notifications | Reads current notifications |
 | show my phone apps · is my phone connected | Lists apps or devices |
 | call +91 98765 43210 · dial 100 | Opens the dialer. You press **Call** yourself. |
+| call Mom · Mom ko call karo | Approve contact lookup. If several numbers match, reply with “call” and your chosen number. Approve opening the dialer, then press Call. |
+| SMS +15550102030: Running late! | Review the filled-in SMS on the phone and press Send. |
+| WhatsApp +15550102030: See you soon | Open a WhatsApp draft using the full international number. Press Send on the phone. |
 | type Hello World on my phone | Types into the focused field |
 | scroll down on my phone · tap 540, 1200 on my phone | Touch input |
 | connect to my phone at 192.168.1.20:41234 | Wireless debugging connection |
@@ -54,6 +57,7 @@ doesn't change the result.
 
 ```
 JARVIS_COMMANDS_ENABLED=true   # set false to treat every message as conversation
+JARVIS_SPEAK_COMMAND_RESULTS=false  # opt in to reading desktop replies aloud with Piper
 JARVIS_AI_COMMANDS=true        # set false to use built-in phrases only
 ```
 
@@ -63,7 +67,7 @@ doesn't fit the tool, JARVIS answers as normal conversation instead.
 
 ## Limits
 
-- Calling contacts by name ("call Mom") isn't supported yet. Say the number.
+- Android must allow the debugging connection to read contacts. If it refuses, use a number.
 - JARVIS doesn't send messages, place calls or make payments by itself.
 - Typing supports English (ASCII) characters only.
 - Spoken approval prompts are in English.

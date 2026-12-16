@@ -115,11 +115,17 @@ def test_desktop_window(service, monkeypatch):
         window.automation.execute()
         service.jobs.future.result(timeout=3)
         window.poll()
-        assert '"system": "Windows"' in window.automation.output.toPlainText()
+        output = window.automation.output.toPlainText()
+        if os.name == "nt":
+            assert '"system": "Windows"' in output
+            expected_event = "completed"
+        else:
+            assert "requires a standard Windows user" in output
+            expected_event = "denied"
         window.nav.setCurrentRow(7)
         service.jobs.future.result(timeout=3)
         window.poll()
-        assert "system.info   completed" in window.audit.toPlainText().splitlines()[0]
+        assert f"system.info   {expected_event}" in window.audit.toPlainText().splitlines()[0]
         assert window.model_list.item(0).text() == "installed:test"
         window.nav.setCurrentRow(1)
         assert window.stack.currentIndex() == 1
@@ -248,3 +254,19 @@ def test_desktop_reflows_without_losing_navigation_draft_or_measurements(service
         assert changes == ["First second", "First second\nGeneration failed"]
     finally:
         window.close()
+
+
+@pytest.mark.parametrize("speak_enabled", [True, False])
+def test_desktop_command_feedback(service, monkeypatch, speak_enabled):
+    spoken = []
+    monkeypatch.setattr(service, "command", lambda prompt: "Dialer opened.")
+    monkeypatch.setattr(
+        service,
+        "settings",
+        service.settings.model_copy(update={"speak_command_results": speak_enabled}),
+    )
+    monkeypatch.setattr(service, "speak", lambda text, language: spoken.append((text, language)))
+    service.reply("call Mom", False)
+    assert service.jobs.events.get_nowait() == ("delta", "Dialer opened.")
+    assert service.jobs.events.get_nowait() == ("command_notice", "Dialer opened.")
+    assert spoken == ([("Dialer opened.", "en")] if speak_enabled else [])

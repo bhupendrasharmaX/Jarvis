@@ -1,4 +1,4 @@
-"""Turn a typed or spoken request into one registry tool call.
+"""Run typed or spoken commands through the tool registry.
 
 Common phrases are recognised by fixed patterns, offline and without a model. When no pattern
 matches and the request looks like a command, a local model may suggest one tool from a fixed
@@ -160,6 +160,16 @@ def parse(text: str) -> Intent | None:
     """Recognise a known command phrase. Returns None for ordinary conversation."""
     if not isinstance(text, str) or not text.strip() or len(text) > 600:
         return None
+    # Match before cleaning so punctuation and whitespace in the draft survive.
+    draft = re.fullmatch(
+        r"(?:draft\s+)?(sms|whatsapp)\s+(?:to\s+)?(\+?[0-9]{3,15})(?:\s*:\s?|\s+)(.+)",
+        POLITE_PREFIX.sub("", text.lstrip()),
+        re.I | re.S,
+    )
+    if draft:
+        return Intent(
+            "phone.draft", {"channel": draft[1].lower(), "number": draft[2], "text": draft[3]}
+        )
     phrase = clean(text)
     lower = phrase.casefold()
 
@@ -184,6 +194,12 @@ def parse(text: str) -> Intent | None:
         number = re.sub(r"[ ()-]", "", dial.group(1))
         if re.fullmatch(r"\+?[0-9]{3,15}", number):
             return Intent("phone.dial", {"number": number})
+
+    contact = re.fullmatch(r"call (.+)|(.+) ko call karo", phrase, re.I)
+    if contact:
+        name = contact[1] or contact[2]
+        if len(name) <= 100 and any(c.isalpha() for c in name):
+            return Intent("phone.contacts", {"name": name})
 
     rest, on_phone = split_phone(lower)
 
@@ -220,18 +236,12 @@ def parse(text: str) -> Intent | None:
             return Intent("phone.key", {"key": key})
         swipe = re.fullmatch(r"(?:swipe|scroll) (up|down|left|right)", rest)
         if swipe:
-            # Scrolling down means the finger moves up. Coordinates suit common 1080p screens.
-            moves = {
-                "up": (540, 1800, 540, 600),
-                "down": (540, 600, 540, 1800),
-                "left": (900, 1200, 180, 1200),
-                "right": (180, 1200, 900, 1200),
-            }
-            direction = swipe.group(1)
-            if lower.startswith("scroll") or rest.startswith("scroll"):
-                direction = {"up": "down", "down": "up"}.get(direction, direction)
-            x1, y1, x2, y2 = moves[direction]
-            return Intent("phone.swipe", {"x1": x1, "y1": y1, "x2": x2, "y2": y2})
+            direction = swipe[1]
+            if rest.startswith("scroll"):
+                direction = {"up": "down", "down": "up", "left": "right", "right": "left"}[
+                    direction
+                ]
+            return Intent("phone.gesture", {"direction": direction})
         tap = re.fullmatch(r"tap(?: at| on)? (\d{1,5})[ ,x]+(\d{1,5})", rest)
         if tap:
             return Intent("phone.tap", {"x": int(tap.group(1)), "y": int(tap.group(2))})
@@ -374,7 +384,9 @@ def describe(intent: Intent, result) -> str:
             return "Typed it on your phone."
         if tool == "phone.open_url":
             return f"Opened {args['url']} on your phone."
-        if tool in {"phone.tap", "phone.swipe"}:
+        if tool == "phone.draft":
+            return f"Review the {args['channel']} draft on your phone and press Send when ready."
+        if tool in {"phone.tap", "phone.swipe", "phone.gesture"}:
             return "Done on your phone."
         if tool == "phone.connect":
             return f"Connected to your phone at {result['connected']}."
@@ -418,6 +430,12 @@ def question(tool: str, preview: dict) -> str:
     if tool == "phone.key":
         label = preview.get("key", "").replace("_", " ")
         return f"Shall I press {label} on your phone?"
+    if tool == "phone.contacts":
+        return f"Shall I look up {preview['name']} in your phone contacts?"
+    if tool == "phone.draft":
+        return f"Open a {preview['channel']} draft to {preview['number']} saying {preview['text']}?"
+    if tool == "phone.gesture":
+        return f"Shall I swipe {preview['direction']} on your phone?"
     if tool == "phone.dial":
         return f"Shall I open the dialer with {preview.get('number')}?"
     if tool == "phone.type":
@@ -464,6 +482,16 @@ class Commands:
     def run(self, intent: Intent, cancel: Event) -> str | None:
         try:
             result = self.registry.dispatch(intent.tool, dict(intent.arguments), cancel)
+            if intent.tool == "phone.contacts":
+                if not result:
+                    return "No matching phone number found."
+                if len(result) > 1:
+                    options = ", ".join(f"{item['name']} ({item['number']})" for item in result)
+                    return (
+                        f"Which number should I open? {options}. Say or type 'call' and the number."
+                    )
+                intent = Intent("phone.dial", {"number": result[0]["number"]})
+                result = self.registry.dispatch(intent.tool, intent.arguments, cancel)
         except Denied as error:
             if "Approval denied" in str(error):
                 return "Okay, I won't do that."

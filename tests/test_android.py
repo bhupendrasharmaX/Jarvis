@@ -50,8 +50,8 @@ def phone(tmp_path, monkeypatch):
     db.close()
 
 
-def call(phone, name, **arguments):
-    return phone.registry.dispatch(name, arguments, Event())
+def call(phone, tool, **arguments):
+    return phone.registry.dispatch(tool, arguments, Event())
 
 
 def test_disabled_by_default(phone):
@@ -216,3 +216,84 @@ def test_real_process_errors_are_explained(tmp_path):
     run = Run(Event(), monotonic() + 10)
     with pytest.raises(ToolError, match="Allow USB debugging"):
         device._shell("getprop", run)
+
+
+def test_call_contact_flow(phone):
+    from agents.commands import Commands
+
+    commands = Commands(phone.registry)
+    phone.adb.replies["shell content query"] = (
+        b"Row: 0 display_name=Mom, data1=+1 (555) 010-2030\n"
+        b"Row: 1 display_name=Mom, data1=+15550102030\n"
+    )
+    reply = commands.handle("Mom ko call karo", Event())
+    assert "Press Call" in reply
+    assert [name for name, _ in phone.approvals] == ["phone.contacts", "phone.dial"]
+    assert phone.adb.calls[-1][-1].endswith("DIAL -d tel:+15550102030")
+
+    phone.adb.replies["shell content query"] += b"Row: 2 display_name=Mom work, data1=5551111"
+    reply = commands.handle("call Mom", Event())
+    assert "Which number" in reply and "5551111" in reply
+    assert phone.approvals[-1][0] == "phone.contacts"
+    assert "Press Call" in commands.handle("call 5551111", Event())
+    assert "No matching" in commands.handle("call Dad", Event())
+
+
+def test_denied_contacts_and_drafts(phone):
+    from agents.commands import Commands
+
+    phone.registry._approve = lambda *args: False
+    commands = Commands(phone.registry)
+    for phrase in ("call Mom", "SMS 123: Hi!"):
+        assert commands.handle(phrase, Event()) == "Okay, I won't do that."
+    assert not phone.adb.calls
+
+
+@pytest.mark.parametrize("channel", ["sms", "whatsapp"])
+def test_message_draft(phone, channel):
+    from urllib.parse import quote as encode
+
+    from agents.commands import Commands
+
+    body = "It's नमस्ते &  later!"
+    reply = Commands(phone.registry).handle(f"{channel} +15550102030: {body}", Event())
+    assert "press Send" in reply
+    assert phone.approvals == [
+        ("phone.draft", {"channel": channel, "number": "+15550102030", "text": body})
+    ]
+    cmd = phone.adb.calls[0][-1]
+    expected = (
+        "SENDTO -d sms:+15550102030 --es sms_body " + quote(body)
+        if channel == "sms"
+        else "https://wa.me/15550102030?text=" + encode(body, safe="")
+    )
+    assert expected in cmd
+    assert len(phone.adb.calls) == 1
+
+
+def test_gesture_scales_to_rotated_override_size(phone):
+    phone.adb.replies["shell wm size"] = b"Physical size: 1080x1920\nOverride size: 400x800"
+    phone.adb.replies["shell dumpsys input"] = b"SurfaceOrientation: 1"
+    assert call(phone, "phone.gesture", direction="up") == {"swiped": [400, 300, 400, 100]}
+    assert phone.adb.calls[-1][-1] == "input swipe 400 300 400 100 300"
+    phone.adb.replies["shell wm size"] = b"unknown"
+    with pytest.raises(ToolError, match="screen size"):
+        call(phone, "phone.gesture", direction="up")
+
+
+def test_contact_lookup_cannot_authorize_dial(phone):
+    from agents.commands import Commands
+
+    phone.adb.replies["shell content query"] = b"Row: 0 display_name=Mom, data1=5551234"
+    phone.registry._approve = lambda tool, *_: tool.name == "phone.contacts"
+    assert Commands(phone.registry).handle("call Mom", Event()) == "Okay, I won't do that."
+    assert len(phone.adb.calls) == 1
+    assert phone.registry.history()[0]["event"] == "denied"
+
+
+def test_contact_results_bounded(phone):
+    phone.adb.replies["shell content query"] = "\n".join(
+        f"Row: {i} display_name=Smith {i}, data1=555{i:04}" for i in range(11)
+    ).encode()
+    with pytest.raises(ToolError, match="more specific"):
+        call(phone, "phone.contacts", name="Smith")

@@ -51,7 +51,7 @@ from tools.registry import Arguments, Permission, Registry, Tool
             "phone.connect",
             {"host": "192.168.1.20", "port": 41234},
         ),
-        ("scroll down on my phone", "phone.swipe", {"x1": 540, "y1": 1800, "x2": 540, "y2": 600}),
+        ("scroll down on my phone", "phone.gesture", {"direction": "up"}),
         ("tap 100, 200 on my phone", "phone.tap", {"x": 100, "y": 200}),
         ("open notepad", "apps.launch", {"app": "notepad"}),
         ("system info", "system.info", {}),

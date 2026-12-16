@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     email_enabled: bool = False
     mcp_enabled: bool = False
     phone_enabled: bool = False
+    speak_command_results: bool = False
     commands_enabled: bool = True
     ai_commands: bool = True
     adb_path: Path | None = None

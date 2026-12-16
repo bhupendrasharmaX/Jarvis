@@ -1,3 +1,4 @@
+import html
 import json
 from dataclasses import dataclass
 from datetime import datetime
@@ -6,7 +7,7 @@ from queue import Empty
 from threading import Event, Thread
 
 import psutil
-from PySide6.QtCore import QEvent, QPropertyAnimation, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPropertyAnimation, Qt, QTimer
 from PySide6.QtGui import QIcon, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QStackedWidget,
     QTabWidget,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -738,6 +740,9 @@ class Window(QMainWindow):
                 self.automation.approve(value)
             elif kind == "tool_result":
                 self.automation.output.setPlainText(value)
+            elif kind == "command_notice":
+                position = self.statusBar().mapToGlobal(QPoint(8, 0))
+                QToolTip.showText(position, html.escape(value[:240]), self, msecShowTime=5000)
             elif kind == "schedule_notice":
                 self.last_notification.setText(value)
                 self.statusBar().showMessage(value, 30000)

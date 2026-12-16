@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
@@ -165,6 +166,7 @@ def test_save_collision_preserves_original_and_stops(project):
     assert app.agent.history.recent()[0]["summary"] == "Verified 2/4 steps."
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="System report needs Windows automation")
 def test_system_report_without_grant(tmp_path):
     db = Database(tmp_path / "system.sqlite3")
     db.open()
