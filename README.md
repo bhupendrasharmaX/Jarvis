@@ -61,6 +61,11 @@ Open **Integrations** to connect GitHub, Google Calendar or Gmail, browse public
 workspace documents, or set local reminders. See the [integrations guide](docs/INTEGRATIONS.md)
 for setup, approvals, and diagnostic schedules.
 
+Connect an Android phone over USB or Wi-Fi to open apps, press buttons, tap, type, take
+screenshots and read notifications from **Active Tasks → Single tool** (`phone.*` tools).
+Every action that changes the phone asks for approval first. See the
+[phone setup guide](docs/PHONE_SETUP.md).
+
 Phase 3 adds an opt-in local voice CLI. See [voice setup and controls](docs/VOICE_SETUP.md)
 for microphone selection, English and Hindi model provisioning, and the real-device check.
 

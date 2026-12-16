@@ -11,6 +11,7 @@ from agents import report_tools
 from agents.engine import AgentExecutor
 from agents.sharing import COPY_REPORT
 from ai.conversation import Approval, Conversation
+from automation.android import Android
 from automation.files import Files
 from automation.windows import Windows
 from config.settings import Settings
@@ -28,10 +29,12 @@ class Orchestrator:
         self.files = Files(None)
         self.windows = Windows()
         self.schedules = LocalSchedules(db)
+        self.phone = Android(settings or Settings)
         self.registry = Registry(
             db,
             self.files.catalog()
             + self.windows.catalog()
+            + self.phone.catalog()
             + report_tools.catalog(self.files)
             + (COPY_REPORT,)
             + documents.catalog(self.files)
