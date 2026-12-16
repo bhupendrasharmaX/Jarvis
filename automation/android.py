@@ -229,7 +229,11 @@ class Android:
         return self._run(["shell", command], run, limit).decode("utf-8", "replace").strip()
 
     def _package(self, app: str) -> str:
-        name = app.strip().lower()
+        name = " ".join(app.strip().lower().split())
+        if name not in APPS:
+            # "chrome browser" or "my whatsapp messenger" still name a known app.
+            words = f" {name} "
+            name = next((key for key in APPS if f" {key} " in words), name)
         package = APPS.get(name, app.strip())
         if not re.fullmatch(PACKAGE, package):
             known = ", ".join(sorted(APPS))

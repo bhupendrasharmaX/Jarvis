@@ -14,6 +14,7 @@ import httpx
 from pydantic import ValidationError
 from sqlalchemy import text
 
+from agents.commands import local_suggester
 from ai.conversation import Conversation
 from ai.providers import AIError, Ollama, OpenAIProvider
 from ai.router import ModelRouter
@@ -225,7 +226,23 @@ class DesktopService:
         provider = OpenAIProvider(key.get_secret_value()) if key else None
         return ModelRouter(self.settings, self.local, provider)
 
+    def command(self, prompt: str) -> str | None:
+        """Run a recognised command and return JARVIS's reply, or None for conversation."""
+        s = self.settings
+        if not s.commands_enabled:
+            return None
+        suggest = (
+            local_suggester(self.local, s.local_model)
+            if s.ai_commands and s.local_enabled
+            else None
+        )
+        return self.orchestrator.commands.handle(prompt, self.jobs.cancel, suggest)
+
     def reply(self, prompt: str, cloud: bool) -> None:
+        answer = self.command(prompt)
+        if answer is not None:
+            self.jobs.emit("delta", answer)
+            return
         original_scope = self.chat.project
         completed = self.orchestrator.converse(
             self.chat,

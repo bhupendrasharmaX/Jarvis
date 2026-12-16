@@ -41,18 +41,46 @@ class Ollama:
         except (httpx.HTTPError, ValueError, KeyError, AttributeError, TypeError):
             raise AIError("Local model discovery failed. Check Ollama and its port.") from None
 
+    def _require_local(self, model: str) -> None:
+        details = self.client.post("/api/show", json={"model": model})
+        details.raise_for_status()
+        info = details.json()
+        if (
+            info.get("remote_model")
+            or info.get("remote_host")
+            or info.get("details", {}).get("format") != "gguf"
+            or "completion" not in info.get("capabilities", [])
+        ):
+            raise AIError("Model requires local GGUF weights and chat capability.")
+
+    def choose(self, model: str, system: str, prompt: str, limit: int = 200) -> str:
+        """One short, deterministic JSON reply. Used only to suggest a command."""
+        try:
+            self._require_local(model)
+            response = self.client.post(
+                "/api/chat",
+                json={
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "stream": False,
+                    "format": "json",
+                    "options": {"num_predict": limit, "temperature": 0},
+                },
+            )
+            response.raise_for_status()
+            content = response.json()["message"]["content"]
+            if not isinstance(content, str):
+                raise AIError("Invalid Ollama response.")
+            return content
+        except (httpx.HTTPError, ValueError, KeyError, AttributeError, TypeError):
+            raise AIError("Ollama request failed. Check the model and connection.") from None
+
     def stream(self, model: str, messages: Sequence[Message], limit: int) -> Generator[str]:
         try:
-            details = self.client.post("/api/show", json={"model": model})
-            details.raise_for_status()
-            info = details.json()
-            if (
-                info.get("remote_model")
-                or info.get("remote_host")
-                or info.get("details", {}).get("format") != "gguf"
-                or "completion" not in info.get("capabilities", [])
-            ):
-                raise AIError("Model requires local GGUF weights and chat capability.")
+            self._require_local(model)
             payload = {
                 "model": model,
                 "messages": [asdict(m) for m in messages],

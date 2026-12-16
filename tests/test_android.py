@@ -91,6 +91,11 @@ def test_open_app_by_friendly_name_needs_approval(phone):
     assert phone.adb.calls[-1][-1].startswith("monkey -p 'com.whatsapp'")
 
 
+def test_open_app_finds_known_name_in_phrase(phone):
+    phone.adb.replies["shell pm path"] = b"package:/data/app/base.apk"
+    assert call(phone, "phone.open_app", app="chrome browser") == {"opened": "com.android.chrome"}
+
+
 def test_open_app_rejects_injection(phone):
     with pytest.raises(ToolError, match="Unknown app"):
         call(phone, "phone.open_app", app="com.x; reboot")
